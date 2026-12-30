@@ -2,6 +2,7 @@ package com.finance.service.impl;
 
 import com.finance.mapper.TransactionRecordMapper;
 import com.finance.service.StatsService;
+import com.finance.utils.UserContext;
 import com.finance.vo.CategoryStatVO;
 import com.finance.vo.DashboardStatsVO;
 import com.finance.vo.TransactionVO;
@@ -64,8 +65,9 @@ public class StatsServiceImpl implements StatsService {
         LocalDate endDate = yearMonth.atEndOfMonth();
         String periodLabel = String.format("%d年%02d月", targetYear, targetMonth);
 
-        // 第二步：只用一条简单的连表查询 SQL 取出该月份内的所有账单（已按日期倒序排好）
-        List<TransactionVO> records = transactionMapper.selectByDateRange(startDate, endDate);
+        // 第二步：只用一条简单的连表查询 SQL 取出“当前登录用户”在该月份内的所有账单（已按日期倒序排好）
+        Long currentUserId = UserContext.getUserId();
+        List<TransactionVO> records = transactionMapper.selectByDateRange(currentUserId, startDate, endDate);
 
         BigDecimal totalIncome = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;

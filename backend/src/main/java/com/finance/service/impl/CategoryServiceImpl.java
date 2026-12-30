@@ -5,7 +5,9 @@ import com.finance.dto.CategoryRequest;
 import com.finance.entity.Category;
 import com.finance.mapper.CategoryMapper;
 import com.finance.mapper.TransactionRecordMapper;
+import com.finance.mapper.UserTransactionMapper;
 import com.finance.service.CategoryService;
+import com.finance.utils.UserContext;
 import com.finance.vo.CategoryVO;
 import org.springframework.stereotype.Service;
 
@@ -13,78 +15,64 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 收支分类管理业务逻辑实现类（全 Java 逻辑判断版）
- *
- * <p>【类定位与作用】：
- * 位于 {@code Service} 业务逻辑层。数据库 Mapper 只提供最基础的增删改查 SQL，
- * 本类在 Java 代码中完成：
- * 1. 按收支类型（EXPENSE / INCOME）的 {@code if} 过滤判断，以及循环填充每个分类已关联的账单笔数；
- * 2. 新增与修改分类时的去除空格、同名冲突检查、默认图标与颜色兜底；
- * 3. 删除分类前检查关联账单笔数，大于 0 则拦截删除保护数据完整性。
- *
- * <p>【关联类总览】：
- * - 上游控制器：{@link com.finance.controller.CategoryController}
- * - 下游 Mapper 1：{@link CategoryMapper}（读写 {@code fin_category} 分类表）
- * - 下游 Mapper 2：{@link TransactionRecordMapper}（调用 {@code countByCategoryId} 统计某分类下的账单笔数）
+ * 收支分类管理业务逻辑实现类（方案 B：user_id=0 系统公共分类 + user_id>0 用户私有分类）
  */
 @Service
 public class CategoryServiceImpl implements CategoryService {
 
+    private static final Long PUBLIC_USER_ID = 0L;
+
     private final CategoryMapper categoryMapper;
     private final TransactionRecordMapper transactionRecordMapper;
+    private final UserTransactionMapper userTransactionMapper;
 
-    public CategoryServiceImpl(CategoryMapper categoryMapper, TransactionRecordMapper transactionRecordMapper) {
+    public CategoryServiceImpl(CategoryMapper categoryMapper,
+                               TransactionRecordMapper transactionRecordMapper,
+                               UserTransactionMapper userTransactionMapper) {
         this.categoryMapper = categoryMapper;
         this.transactionRecordMapper = transactionRecordMapper;
+        this.userTransactionMapper = userTransactionMapper;
     }
 
     /**
-     * 查询收支分类列表（在 Java 代码中完成按类型过滤与关联账单数填充）。
-     *
-     * <p>【执行步骤与调用链】：
-     * 1. 上游入口：{@link com.finance.controller.CategoryController#list(String)}。
-     * 2. 调用 {@link CategoryMapper#selectAll()} 用最简单的单表 SQL 查出所有分类。
-     * 3. Java 循环过滤与组装：
-     *    - 若前端传了 {@code type}（如 {@code "EXPENSE"}），用 Java {@code if} 判断只保留类型匹配的分类；若没传则保留全部；
-     *    - 对保留下来的每个分类，调用 {@link TransactionRecordMapper#countByCategoryId(Long)} 查出关联账单数并填入 {@code transactionCount}。
+     * 只返回“系统公共分类 (user_id=0)”以及“当前登录用户的私有分类 (user_id=currentUserId)”，
+     * 并且 transactionCount 只统计当前登录用户自己名下使用了该分类的账单数。
      */
     @Override
     public List<CategoryVO> listCategories(String type) {
+        Long currentUserId = UserContext.getUserId();
         List<CategoryVO> allCategories = categoryMapper.selectAll();
         boolean filterByType = hasText(type);
 
         List<CategoryVO> result = new ArrayList<>();
         for (CategoryVO cat : allCategories) {
-            // 在 Java 中判断类型是否匹配（替代原先 SQL 里的 <where><if> 动态判断）
+            boolean visible = PUBLIC_USER_ID.equals(cat.getUserId()) || currentUserId.equals(cat.getUserId());
+            if (!visible) {
+                continue;
+            }
             if (filterByType && !type.trim().equals(cat.getType())) {
                 continue;
             }
-            // 在 Java 中查询并填充该分类关联的账单笔数（替代原先 SQL 里的嵌套子查询）
-            long count = transactionRecordMapper.countByCategoryId(cat.getId());
+            long count = userTransactionMapper.countByUserAndCategory(currentUserId, cat.getId());
             cat.setTransactionCount(count);
             result.add(cat);
         }
         return result;
     }
 
-    /**
-     * 新增自定义收支分类。
-     *
-     * <p>【执行步骤与调用关系】：
-     * 1. 上游入口：{@link com.finance.controller.CategoryController#create(CategoryRequest)}。
-     * 2. 同名查重：调用 {@link CategoryMapper#findByNameAndType(String, String)} 检查同一收支类型下是否已有同名分类；
-     *    若已存在则抛出 {@link BusinessException}。
-     * 3. 默认值填充与落库：组装 {@link Category} 对象并调用 {@link CategoryMapper#insert(Category)} 入库。
-     */
     @Override
     public void createCategory(CategoryRequest request) {
+        Long currentUserId = UserContext.getUserId();
         String name = request.getName().trim();
-        Category duplicate = categoryMapper.findByNameAndType(request.getType(), name);
-        if (duplicate != null) {
+
+        // 同时避免与公共分类或当前用户已有私有分类重名
+        if (categoryMapper.findByNameAndType(PUBLIC_USER_ID, request.getType(), name) != null
+                || categoryMapper.findByNameAndType(currentUserId, request.getType(), name) != null) {
             throw new BusinessException("该类型下已存在同名分类「" + name + "」");
         }
 
         Category category = new Category();
+        category.setUserId(currentUserId);
         category.setName(name);
         category.setType(request.getType());
         category.setIcon(hasText(request.getIcon()) ? request.getIcon().trim() : "Wallet");
@@ -94,24 +82,25 @@ public class CategoryServiceImpl implements CategoryService {
         categoryMapper.insert(category);
     }
 
-    /**
-     * 修改指定 ID 的收支分类信息。
-     *
-     * <p>【执行步骤与调用关系】：
-     * 1. 上游入口：{@link com.finance.controller.CategoryController#update(Long, CategoryRequest)}。
-     * 2. 存在性检查：调用 {@link CategoryMapper#findById(Long)} 确认该分类存在。
-     * 3. 改名冲突检查：调用 {@link CategoryMapper#findByNameAndType(String, String)} 检查同类型是否有其他分类占用了该名字（排除自身 ID）。
-     * 4. 更新落库：调用 {@link CategoryMapper#update(Category)} 更新数据库。
-     */
     @Override
     public void updateCategory(Long id, CategoryRequest request) {
+        Long currentUserId = UserContext.getUserId();
         Category existing = categoryMapper.findById(id);
         if (existing == null) {
             throw new BusinessException("分类不存在");
         }
+        if (PUBLIC_USER_ID.equals(existing.getUserId())) {
+            throw new BusinessException("系统公共默认分类不允许修改");
+        }
+        if (!currentUserId.equals(existing.getUserId())) {
+            throw new BusinessException("无权修改其他用户的分类");
+        }
 
         String name = request.getName().trim();
-        Category duplicate = categoryMapper.findByNameAndType(existing.getType(), name);
+        if (categoryMapper.findByNameAndType(PUBLIC_USER_ID, existing.getType(), name) != null) {
+            throw new BusinessException("该类型下已存在同名公共分类「" + name + "」");
+        }
+        Category duplicate = categoryMapper.findByNameAndType(currentUserId, existing.getType(), name);
         if (duplicate != null && !duplicate.getId().equals(id)) {
             throw new BusinessException("该类型下已存在同名分类「" + name + "」");
         }
@@ -123,20 +112,18 @@ public class CategoryServiceImpl implements CategoryService {
         categoryMapper.update(existing);
     }
 
-    /**
-     * 安全删除指定 ID 的收支分类。
-     *
-     * <p>【执行步骤与跨表保护关系】：
-     * 1. 上游入口：{@link com.finance.controller.CategoryController#delete(Long)}。
-     * 2. 存在性检查：调用 {@link CategoryMapper#findById(Long)}。
-     * 3. 引用保护：调用 {@link TransactionRecordMapper#countByCategoryId(Long)} 检查账单表是否有记录引用了该分类；大于 0 则抛异常拦截。
-     * 4. 执行删除：调用 {@link CategoryMapper#deleteById(Long)}。
-     */
     @Override
     public void deleteCategory(Long id) {
+        Long currentUserId = UserContext.getUserId();
         Category existing = categoryMapper.findById(id);
         if (existing == null) {
             throw new BusinessException("分类不存在");
+        }
+        if (PUBLIC_USER_ID.equals(existing.getUserId())) {
+            throw new BusinessException("系统公共默认分类不允许删除");
+        }
+        if (!currentUserId.equals(existing.getUserId())) {
+            throw new BusinessException("无权删除其他用户的分类");
         }
 
         long usedCount = transactionRecordMapper.countByCategoryId(id);

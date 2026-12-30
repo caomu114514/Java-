@@ -24,6 +24,11 @@ public class CategoryVO {
     private Long id;
 
     /**
+     * 所属用户 ID（0 为系统公共分类，大于 0 为用户自定义私有分类）
+     */
+    private Long userId;
+
+    /**
      * 分类名称
      */
     private String name;

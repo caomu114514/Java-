@@ -30,6 +30,11 @@ public class Category {
     private Long id;
 
     /**
+     * 所属用户 ID（0 表示系统公共默认分类，大于 0 表示该用户的私有自定义分类）
+     */
+    private Long userId;
+
+    /**
      * 分类名称（对应表字段 name，例如："餐饮美食"、"工资薪金"）
      */
     private String name;

@@ -31,12 +31,12 @@ public class JwtUtil {
        return  Jwts.builder()
               .subject(String.valueOf(userId)).claim("username",username)
               .issuedAt(new Date())
-              .expiration(new Date(now.getTime() + jwtProperties.getExpire() * 1000L))
+              .expiration(new Date(now.getTime() +jwtProperties.getExpire() * 1000L))
               .signWith(getSigningKey())
               .compact();
    }
 
-   public Claims parseToken(String token){
+   public  Claims parseToken(String token){
    return Jwts.parser()
           .verifyWith(getSigningKey())
           .build()
