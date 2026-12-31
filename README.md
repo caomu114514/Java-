@@ -1,6 +1,6 @@
-# 个人收支记账系统（Spring Boot 3 + 原生 MyBatis + Vue 3）
+# 个人收支记账系统（Spring Boot 3 + 原生 MyBatis）
 
-一套面向 Java Web 课程设计的前后端分离「个人收支记账系统」。后端采用 **Spring Boot 3 + 原生 MyBatis+ MySQL**，前端采用 **Vue 3 + Vite + Element Plus**，免登录开箱直达统计汇总页。
+一套面向 Java Web 课程设计的「个人收支记账系统」后端工程，采用 **Spring Boot 3 + 原生 MyBatis + MySQL**，接口可直接通过 Postman（集合文件位于 [docs/personal-finance-postman-collection.json](docs/personal-finance-postman-collection.json)）调试与调用。
 
 ---
 
@@ -10,8 +10,7 @@
 |:---------- |:------------------------------------ |:------------------------------------------------------------------------------------- |
 | **后端框架**   | Spring Boot 3.2.0 (JDK 17 / 21)      | RESTful 接口设计、`jakarta.validation` 参数校验、全局统一异常处理                                       |
 | **持久层**    | 原生 MyBatis 3.0.3（纯注解 SQL）+ MySQL 8.0 | `@Select` / `@Insert` / `@Update` / `@Delete` 注解将 SQL 与 Java 代码直接集成在 Mapper 类中（无 XML） |
-| **前端框架**   | Vue 3 (`<script setup>`) + Vite 5    | 组合式 API、Vue Router 4、Axios 请求拦截封装                                                     |
-| **UI 组件库** | Element Plus                         | 响应式统计卡片、多维数据表格、表单校验弹窗                                                                 |
+| **接口调试**   | Postman                              | 配套接口文档与 Postman 集合，位于 `docs/` 目录                                                        |
 
 ---
 
@@ -21,31 +20,24 @@
 个人收支记账系统/
 ├── sql/
 │   └── init.sql                 # MySQL 建库建表脚本（fin_category + fin_transaction）及跨月演示数据
-├── backend/                     # Spring Boot 3 + 原生 MyBatis 后端工程
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/finance/
-│       │   ├── common/          # 统一响应体 Result、自定义业务异常、全局异常处理
-│       │   ├── config/          # CORS 跨域配置
-│       │   ├── controller/      # REST 控制器 (Category / Transaction / Stats / Health)
-│       │   ├── dto/             # 请求参数 DTO 与校验注解
-│       │   ├── entity/          # 数据库实体类 (Category / TransactionRecord)
-│       │   ├── mapper/          # MyBatis Mapper 接口
-│       │   ├── service/         # 业务层接口与实现类
-│       │   └── vo/              # 前端展示视图对象 VO
-│       ├── main/resources/
-│       │   └── application.yml  # 服务端口、MySQL 连接配置、MyBatis 驼峰映射配置
-│       └── test/                # JUnit 5 + Mockito 核心业务逻辑单元测试
-└── frontend/                    # Vue 3 + Vite 前端工程
-    ├── package.json
-    ├── vite.config.js           # 开发端口 5375 及 /api 代理转发至后端 localhost:8081
+├── docs/
+│   ├── API_CONTRACT.md                          # REST 接口约定文档
+│   └── personal-finance-postman-collection.json # Postman 接口测试集合
+└── backend/                     # Spring Boot 3 + 原生 MyBatis 后端工程
+    ├── pom.xml
     └── src/
-        ├── api/finance.js       # 后端 REST API 封装
-        ├── components/          # 全局快捷「记一笔」新增/编辑账单弹窗
-        ├── layout/MainLayout.vue# 左侧菜单导航与顶栏布局
-        ├── router/index.js      # 前端路由配置（默认直达统计看板）
-        ├── utils/               # Axios 封装、金额格式化与图标/颜色常量
-        └── views/               # 统计看板、收支账单明细、收支分类管理三大核心页面
+        ├── main/java/com/finance/
+        │   ├── common/          # 统一响应体 Result、自定义业务异常、全局异常处理
+        │   ├── config/          # CORS 跨域配置
+        │   ├── controller/      # REST 控制器 (Category / Transaction / Stats / Health)
+        │   ├── dto/             # 请求参数 DTO 与校验注解
+        │   ├── entity/          # 数据库实体类 (Category / TransactionRecord)
+        │   ├── mapper/          # MyBatis Mapper 接口
+        │   ├── service/         # 业务层接口与实现类
+        │   └── vo/              # 返回视图对象 VO
+        ├── main/resources/
+        │   └── application.yml  # 服务端口、MySQL 连接配置、MyBatis 驼峰映射配置
+        └── test/                # JUnit 5 + Mockito 核心业务逻辑单元测试
 ```
 
 ---
@@ -84,15 +76,9 @@
   mvn spring-boot:run
   ```
 
-### 3. 启动 Vue 3 前端（端口 `5375`）
+### 3. 使用 Postman 调试接口
 
-```powershell
-cd frontend
-pnpm install
-pnpm run dev
-```
-
-打开浏览器访问 `http://localhost:5375`，即可直接进入个人收支统计看板。
+将 [docs/personal-finance-postman-collection.json](docs/personal-finance-postman-collection.json) 导入 Postman，接口默认请求地址为 `http://localhost:8081`。
 
 ---
 

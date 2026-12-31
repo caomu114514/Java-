@@ -22,7 +22,6 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
  */
 @ConfigurationPropertiesScan
 @SpringBootApplication
-@MapperScan("com.finance.mapper")
 public class PersonalFinanceApplication {
 
     /**

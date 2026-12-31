@@ -100,14 +100,8 @@ public class GlobalExceptionHandler {
             if (raw.contains("Access denied")) {
                 return Result.error(500, "数据库连接失败：MySQL 账号或密码错误，请修改 application.yml 中的 username / password");
             }
-            if (raw.contains("Unknown database")) {
-                return Result.error(500, "数据库 personal_finance 不存在，请先在 MySQL 中运行 sql/init.sql 初始化脚本");
-            }
             if (raw.contains("Communications link failure") || raw.contains("Connection refused")) {
                 return Result.error(500, "无法连接 MySQL 服务，请确认本机 MySQL 已启动且端口为 3306");
-            }
-            if (raw.contains("doesn't exist") || raw.contains("Unknown column") || raw.contains("doesn't have a default value")) {
-                return Result.error(500, "数据库表结构未更新，请重新执行最新的 sql/init.sql 脚本");
             }
         }
         return Result.error(500, "数据库操作异常：" + raw);

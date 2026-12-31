@@ -45,7 +45,7 @@ public class CategoryController {
      * <p>【前后端调用链】：
      * - 前端 {@code CategoryView.vue} 切换“支出分类 / 收入分类”标签页时传 {@code type} 调用；
      * - 前端 {@code TransactionView.vue} 和 {@code QuickRecordDialog.vue} 初始化下拉框时不传 {@code type}（查全部分类）；
-     * -> {@code categoryApi.list(type)} -> 本方法 -> {@link CategoryService#listCategories(String)} -> {@link com.finance.mapper.CategoryMapper#listAll(String)}。
+     * -> {@code categoryApi.list(type)} -> 本方法 -> {@link CategoryService#listCategories(String)}。
      *
      * @param type 可选查询参数，传 "EXPENSE" 只查支出分类，传 "INCOME" 只查收入分类，不传查全部
      * @return 分类展示对象列表（含各分类已关联账单数）
